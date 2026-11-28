@@ -1,3 +1,4 @@
+
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
@@ -7,8 +8,7 @@ import authRoutes from "./auth/auth.routes.js";
 import cookieParser from "cookie-parser";
 import worksRoutes from "./works/works.routes.js";
 import readingListRoutes from "./reading-list/reading-list.routes.js";
-
-
+import favouritesRoutes from "./favourites/favourites.routes.js";
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -33,7 +33,6 @@ void cleanupExpiredSessions();
 
 setInterval(cleanupExpiredSessions, 60 * 60 * 1000);
 
-
 app.use(helmet());
 app.use(cors({
   origin: "http://localhost:5173",
@@ -41,9 +40,11 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use(cookieParser());
+
 app.use("/api/auth", authRoutes);
 app.use("/api/works", worksRoutes);
 app.use("/api/reading-list", readingListRoutes);
+app.use("/api/favourites", favouritesRoutes);
 
 app.get("/health", async (_req, res) => {
   try {
@@ -63,6 +64,3 @@ app.get("/health", async (_req, res) => {
 app.listen(PORT, () => {
   console.log(`Kanonisert API running on port ${PORT}`);
 });
-
-
-

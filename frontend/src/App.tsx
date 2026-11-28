@@ -96,7 +96,7 @@ function App() {
           />
           <Route
             path="/profile"
-            element={<Profile onLogout={handleLogout} />}
+            element={<Profile user={user} onLogout={handleLogout} />}
           />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

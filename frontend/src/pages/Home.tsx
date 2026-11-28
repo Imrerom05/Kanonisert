@@ -168,8 +168,7 @@ function Home({
 
             <section className="dashboard-content">
                 <div className="dashboard-welcome">
-                    <h1>Welcome back, {user.username}.</h1>
-                    <p>Discover stories. Share your reading journey.</p>
+                    <h1>Welcome, {user.username}</h1>
                 </div>
 
                 <div className="book-search">
@@ -285,38 +284,6 @@ function Home({
                         onSelectSeries={onSelectSeries}
                     />
                 )}
-            </section>
-
-            <section className="reading-list-section">
-                <h2>My Reading List</h2>
-
-                {isLoadingReadingList ? (
-                    <p>Loading your books...</p>
-                ) : readingList.length === 0 ? (
-                    <p>Your reading list is empty. Discover a book to get started!</p>
-                ) : (
-                    <div className="reading-list-grid">
-                        {readingList.map(item => (
-                            <article className="reading-list-card" key={item.id}>
-                                <h3>Book ID: {item.workId}</h3>
-                                <p>Status: {item.status.replaceAll('_', ' ')}</p>
-                            </article>
-                        ))}
-                    </div>
-                )}
-            </section>
-
-            <section className="feed-section">
-                <h2>New from Friends</h2>
-
-                <div className="feed-placeholder">
-                    <span className="shelf-symbol">✦</span>
-                    <h3>Your friends' reading journeys</h3>
-                    <p>
-                        New books, reviews and reading updates from your friends
-                        will appear here.
-                    </p>
-                </div>
             </section>
         </main>
     )

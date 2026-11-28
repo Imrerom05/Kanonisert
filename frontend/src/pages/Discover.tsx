@@ -4,7 +4,7 @@ import Navigation from '../components/layout/Navigation'
 
 
 interface DiscoverProps {
-  onLogout: () => void
+    onLogout: () => void
 }
 
 
@@ -20,8 +20,10 @@ function Discover({ onLogout }: DiscoverProps) {
             <Navigation onLogout={onLogout} />
 
             <section className="dashboard-content">
-                <h1>Discover</h1>
-                <p>Explore new books and discover your next favourite story.</p>
+
+                <div className="dashboard-welcome">
+                    <h1>This page is not implemented yet</h1>
+                </div>
             </section>
         </main>
     )
