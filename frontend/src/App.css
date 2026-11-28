@@ -1360,6 +1360,321 @@ button {
 }
 
 
+
+/* -----------------------------------------------------
+   PROFILE FEATURE: BOOK LIST PREVIEWS AND POPUPS
+   ----------------------------------------------------- */
+
+/* List heading and New List button */
+
+.custom-book-lists-section .profile-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.custom-book-lists-section .book-list-add-button {
+  flex-shrink: 0;
+  margin: 0;
+}
+
+/* Compact list preview cards */
+
+.book-list-preview {
+  padding: 18px;
+  background: linear-gradient(145deg, #211e19, #171512);
+  border: 1px solid var(--border);
+  transition: border-color 0.2s, transform 0.2s;
+}
+
+.book-list-preview:hover {
+  transform: translateY(-3px);
+  border-color: var(--gold);
+}
+
+.book-list-preview-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.book-list-preview-open .book-list-header {
+  padding-bottom: 13px;
+}
+
+.book-list-preview-open .book-list-header h3 {
+  font-size: 17px;
+}
+
+.book-list-preview-open .book-list-header p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+/* Preview covers */
+
+.book-list-preview-covers {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 0;
+  min-height: 105px;
+  margin: 15px 0 0;
+  padding: 5px 3px 10px;
+  overflow: hidden;
+}
+
+.book-list-preview-book {
+  display: block;
+  flex: 0 0 62px;
+  width: 62px;
+  height: 91px;
+  margin: 0 -10px 0 0;
+  padding: 0;
+  overflow: hidden;
+  background: transparent;
+  border: 1px solid var(--gold);
+  box-shadow: 3px 3px 8px rgba(0, 0, 0, 0.4);
+  cursor: pointer;
+}
+
+.book-list-preview-book img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.book-list-preview-book .book-list-cover-placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  color: var(--gold);
+  background: var(--surface);
+  font-size: 22px;
+}
+
+.empty-book-list-preview {
+  align-self: center;
+  color: var(--muted);
+  font-size: 15px;
+  font-style: italic;
+}
+
+/* Larger list popup */
+
+.book-list-modal {
+  max-width: 760px;
+  max-height: 85vh;
+}
+
+.book-list-modal .create-book-list-form {
+  max-width: none;
+  margin: 22px 0 0;
+  padding: 0;
+  background: transparent;
+  border: none;
+}
+
+.book-list-modal .book-list-books {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 45vh;
+  overflow-y: auto;
+  padding-right: 5px;
+}
+
+.book-list-modal .book-list-book {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  width: 100%;
+  min-width: 0;
+  padding: 14px;
+  background: #11100e;
+  border: 1px solid var(--border);
+}
+
+.book-list-modal .book-list-book-info {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 18px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--cream);
+  text-align: left;
+  cursor: pointer;
+}
+
+.book-list-modal .book-list-book-info img,
+.book-list-modal .book-list-book-info .book-list-cover-placeholder {
+  display: block;
+  flex: 0 0 75px;
+  width: 75px;
+  height: 110px;
+  object-fit: cover;
+}
+
+.book-list-modal .book-list-book-title {
+  min-width: 0;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.book-list-modal .book-list-rank {
+  flex: 0 0 30px;
+  color: var(--gold);
+  font-size: 20px;
+  text-align: center;
+}
+
+.book-list-modal .book-list-book-actions {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.book-list-modal .book-list-book-actions button {
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--gold);
+  font-size: 18px;
+}
+
+.book-list-modal .book-list-book-actions button:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+
+/* List popup action buttons */
+
+.book-list-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 18px 0;
+}
+
+.book-list-modal-actions button {
+  padding: 9px 15px;
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--cream);
+  font-family: 'Cinzel', serif;
+  font-size: 11px;
+  letter-spacing: 0.5px;
+  transition: all 0.2s;
+}
+
+.book-list-modal-actions button:hover {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.book-list-modal-actions button:last-child:hover {
+  background: var(--burgundy);
+  border-color: var(--burgundy);
+  color: var(--cream);
+}
+
+.book-list-mode-label {
+  color: var(--gold) !important;
+  font-family: 'Cinzel', serif;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+
+/* Popup form controls */
+
+.book-list-modal .create-book-list-form input[type="text"],
+.book-list-modal .create-book-list-form textarea {
+  padding: 13px;
+  background: var(--dark);
+  border: 1px solid var(--border);
+  color: var(--cream);
+}
+
+.book-list-modal .create-book-list-form input:focus,
+.book-list-modal .create-book-list-form textarea:focus {
+  outline: none;
+  border-color: var(--gold);
+}
+
+.book-list-modal .create-book-list-form > button {
+  align-self: flex-start;
+}
+
+/* Responsive list previews and popups */
+
+@media (max-width: 600px) {
+  .custom-book-lists-section .profile-section-heading {
+    align-items: center;
+  }
+
+  .book-list-preview-book {
+    flex-basis: 52px;
+    width: 52px;
+    height: 77px;
+  }
+
+  .book-list-modal {
+    max-height: 90vh;
+    padding: 24px 18px;
+  }
+
+  .book-list-modal .book-list-books {
+    max-height: 40vh;
+  }
+
+  .book-list-modal .book-list-book {
+    gap: 8px;
+    padding: 9px;
+  }
+
+  .book-list-modal .book-list-book-info {
+    gap: 10px;
+  }
+
+  .book-list-modal .book-list-book-info img,
+  .book-list-modal .book-list-book-info .book-list-cover-placeholder {
+    flex-basis: 55px;
+    width: 55px;
+    height: 82px;
+  }
+
+  .book-list-modal .book-list-book-actions button {
+    width: 32px;
+    height: 36px;
+  }
+}
+
+@media (max-width: 380px) {
+  .custom-book-lists-section .profile-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
+
+
 /* =====================================================
    NAV BAR
    Main navigation links and sign-out button
@@ -1475,3 +1790,5 @@ a:focus-visible {
     min-height: 46px;
   }
 }
+
+

@@ -11,12 +11,15 @@ import {
 import {
     getBookLists,
     createBookList,
+    updateBookList,
     deleteBookList,
     addBookToList,
     removeBookFromList,
     reorderListBooks,
     type BookListWithWorks,
 } from '../api/bookLists'
+import { useBookSearch } from '../hooks/useBookSearch'
+import InformationModal from '../components/books/InformationModal'
 import Navigation from '../components/layout/Navigation'
 
 interface ProfileProps {
@@ -27,46 +30,53 @@ interface ProfileProps {
 function Profile({ user, onLogout }: ProfileProps) {
     const initial = user.username.charAt(0).toUpperCase()
 
-    // Favourite books
+    const bookInfo = useBookSearch()
+
     const [favouriteBooks, setFavouriteBooks] = useState<(Work | null)[]>([
         null, null, null, null,
     ])
-
     const [selectedSlot, setSelectedSlot] = useState<number | null>(null)
     const [searchQuery, setSearchQuery] = useState('')
     const [searchResults, setSearchResults] = useState<Work[]>([])
     const [isSearching, setIsSearching] = useState(false)
     const [isSavingFavourite, setIsSavingFavourite] = useState(false)
     const [searchError, setSearchError] = useState('')
+    const [profileError, setProfileError] = useState('')
+    const [isSavingFavouriteBook, setIsSavingFavouriteBook] = useState(false)
 
-    // Custom book lists
     const [bookLists, setBookLists] = useState<BookListWithWorks[]>([])
     const [isLoadingLists, setIsLoadingLists] = useState(true)
     const [listError, setListError] = useState('')
 
+    const [isCreateListModalOpen, setIsCreateListModalOpen] = useState(false)
     const [newListTitle, setNewListTitle] = useState('')
     const [newListDescription, setNewListDescription] = useState('')
     const [newListRanked, setNewListRanked] = useState(false)
     const [isCreatingList, setIsCreatingList] = useState(false)
 
+    // These states are separate so the full-list popup and add-book popup
+    // can be open at the same time.
+    const [viewingListId, setViewingListId] = useState<string | null>(null)
     const [selectedListId, setSelectedListId] = useState<string | null>(null)
+
+    const [editingListId, setEditingListId] = useState<string | null>(null)
+    const [editListTitle, setEditListTitle] = useState('')
+    const [editListDescription, setEditListDescription] = useState('')
+    const [editListRanked, setEditListRanked] = useState(false)
+    const [isSavingList, setIsSavingList] = useState(false)
+
     const [listSearchQuery, setListSearchQuery] = useState('')
     const [listSearchResults, setListSearchResults] = useState<Work[]>([])
     const [isSearchingList, setIsSearchingList] = useState(false)
     const [isAddingBook, setIsAddingBook] = useState(false)
     const [listSearchError, setListSearchError] = useState('')
 
-    const [profileError, setProfileError] = useState('')
-    const [isSavingFavouriteBook, setIsSavingFavouriteBook] = useState(false)
-
-    // Load favourite books
     useEffect(() => {
         let cancelled = false
 
         async function loadFavouriteBooks() {
             try {
                 const savedFavourites = await getFavouriteBooks()
-
                 const loadedBooks = await Promise.all(
                     savedFavourites.map(async favourite => ({
                         position: favourite.position,
@@ -77,11 +87,9 @@ function Profile({ user, onLogout }: ProfileProps) {
                 if (cancelled) return
 
                 const books: (Work | null)[] = [null, null, null, null]
-
                 loadedBooks.forEach(({ position, book }) => {
                     books[position - 1] = book
                 })
-
                 setFavouriteBooks(books)
             } catch (error) {
                 if (!cancelled) {
@@ -92,20 +100,15 @@ function Profile({ user, onLogout }: ProfileProps) {
         }
 
         loadFavouriteBooks()
-
-        return () => {
-            cancelled = true
-        }
+        return () => { cancelled = true }
     }, [])
 
-    // Load custom lists and their book information
     useEffect(() => {
         let cancelled = false
 
         async function loadBookLists() {
             try {
                 const savedLists = await getBookLists()
-
                 const listsWithWorks = await Promise.all(
                     savedLists.map(async list => ({
                         ...list,
@@ -118,30 +121,19 @@ function Profile({ user, onLogout }: ProfileProps) {
                     }))
                 )
 
-                if (!cancelled) {
-                    setBookLists(listsWithWorks)
-                }
+                if (!cancelled) setBookLists(listsWithWorks)
             } catch (error) {
                 console.error('Could not load book lists:', error)
-
-                if (!cancelled) {
-                    setListError('Could not load your book lists.')
-                }
+                if (!cancelled) setListError('Could not load your book lists.')
             } finally {
-                if (!cancelled) {
-                    setIsLoadingLists(false)
-                }
+                if (!cancelled) setIsLoadingLists(false)
             }
         }
 
         loadBookLists()
-
-        return () => {
-            cancelled = true
-        }
+        return () => { cancelled = true }
     }, [])
 
-    // Favourite book functions
     function openBookSearch(slot: number) {
         setSelectedSlot(slot)
         setSearchQuery('')
@@ -151,7 +143,6 @@ function Profile({ user, onLogout }: ProfileProps) {
 
     async function handleSearch(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
-
         if (!searchQuery.trim()) return
 
         setIsSearching(true)
@@ -161,7 +152,6 @@ function Profile({ user, onLogout }: ProfileProps) {
         try {
             const results = await searchWorks(searchQuery, 'works')
             setSearchResults(results.works)
-
             if (results.works.length === 0) {
                 setSearchError('No books found. Try another search.')
             }
@@ -180,19 +170,15 @@ function Profile({ user, onLogout }: ProfileProps) {
 
         try {
             await saveFavouriteBook(selectedSlot + 1, book.work_id)
-
-            setFavouriteBooks(currentBooks =>
-                currentBooks.map((currentBook, index) =>
+            setFavouriteBooks(current =>
+                current.map((currentBook, index) =>
                     index === selectedSlot ? book : currentBook
                 )
             )
-
             setSelectedSlot(null)
         } catch (error) {
             setSearchError(
-                error instanceof Error
-                    ? error.message
-                    : 'Could not save favourite book.'
+                error instanceof Error ? error.message : 'Could not save favourite book.'
             )
         } finally {
             setIsSavingFavourite(false)
@@ -205,27 +191,20 @@ function Profile({ user, onLogout }: ProfileProps) {
 
         try {
             await removeFavouriteBook(slot + 1)
-
-            setFavouriteBooks(currentBooks =>
-                currentBooks.map((book, index) =>
-                    index === slot ? null : book
-                )
+            setFavouriteBooks(current =>
+                current.map((book, index) => index === slot ? null : book)
             )
         } catch (error) {
             setProfileError(
-                error instanceof Error
-                    ? error.message
-                    : 'Could not remove favourite book.'
+                error instanceof Error ? error.message : 'Could not remove favourite book.'
             )
         } finally {
             setIsSavingFavouriteBook(false)
         }
     }
 
-    // Custom list functions
     async function handleCreateList(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
-
         if (!newListTitle.trim()) return
 
         setIsCreatingList(true)
@@ -233,48 +212,76 @@ function Profile({ user, onLogout }: ProfileProps) {
 
         try {
             const list = await createBookList(
-                newListTitle,
-                newListDescription,
+                newListTitle.trim(),
+                newListDescription.trim(),
                 newListRanked
             )
 
-            setBookLists(current => [
-                { ...list, books: [] },
-                ...current,
-            ])
-
+            setBookLists(current => [{ ...list, books: [] }, ...current])
             setNewListTitle('')
             setNewListDescription('')
             setNewListRanked(false)
+            setIsCreateListModalOpen(false)
         } catch (error) {
             setListError(
-                error instanceof Error
-                    ? error.message
-                    : 'Could not create your list.'
+                error instanceof Error ? error.message : 'Could not create your list.'
             )
         } finally {
             setIsCreatingList(false)
         }
     }
 
-    async function handleDeleteList(listId: string) {
-        if (!window.confirm('Are you sure you want to delete this list?')) {
-            return
-        }
+    async function handleSaveListChanges(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault()
+        if (!editingListId || !editListTitle.trim()) return
 
+        setIsSavingList(true)
         setListError('')
 
         try {
-            await deleteBookList(listId)
+            const updated = await updateBookList(editingListId, {
+                title: editListTitle.trim(),
+                description: editListDescription.trim(),
+                isRanked: editListRanked,
+            })
 
             setBookLists(current =>
-                current.filter(list => list.id !== listId)
+                current.map(list =>
+                    list.id === editingListId
+                        ? { ...list, ...updated }
+                        : list
+                )
             )
+            setEditingListId(null)
         } catch (error) {
             setListError(
-                error instanceof Error
-                    ? error.message
-                    : 'Could not delete the list.'
+                error instanceof Error ? error.message : 'Could not update the list.'
+            )
+        } finally {
+            setIsSavingList(false)
+        }
+    }
+
+    function openEditList(list: BookListWithWorks) {
+        setEditingListId(list.id)
+        setEditListTitle(list.title)
+        setEditListDescription(list.description ?? '')
+        setEditListRanked(list.isRanked)
+    }
+
+    async function handleDeleteList(listId: string) {
+        if (!window.confirm('Are you sure you want to delete this list?')) return
+
+        setListError('')
+        try {
+            await deleteBookList(listId)
+            setBookLists(current => current.filter(list => list.id !== listId))
+
+            if (viewingListId === listId) setViewingListId(null)
+            if (selectedListId === listId) setSelectedListId(null)
+        } catch (error) {
+            setListError(
+                error instanceof Error ? error.message : 'Could not delete the list.'
             )
         }
     }
@@ -288,7 +295,6 @@ function Profile({ user, onLogout }: ProfileProps) {
 
     async function handleListSearch(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
-
         if (!listSearchQuery.trim()) return
 
         setIsSearchingList(true)
@@ -298,7 +304,6 @@ function Profile({ user, onLogout }: ProfileProps) {
         try {
             const results = await searchWorks(listSearchQuery, 'works')
             setListSearchResults(results.works)
-
             if (results.works.length === 0) {
                 setListSearchError('No books found. Try another search.')
             }
@@ -316,10 +321,7 @@ function Profile({ user, onLogout }: ProfileProps) {
         setListSearchError('')
 
         try {
-            const item = await addBookToList(
-                selectedListId,
-                book.work_id
-            )
+            const item = await addBookToList(selectedListId, book.work_id)
 
             setBookLists(current =>
                 current.map(list =>
@@ -329,21 +331,16 @@ function Profile({ user, onLogout }: ProfileProps) {
                             items: [...list.items, item].sort(
                                 (a, b) => a.position - b.position
                             ),
-                            books: [
-                                ...list.books,
-                                { ...item, work: book },
-                            ].sort((a, b) => a.position - b.position),
+                            books: [...list.books, { ...item, work: book }]
+                                .sort((a, b) => a.position - b.position),
                         }
                         : list
                 )
             )
-
             setSelectedListId(null)
         } catch (error) {
             setListSearchError(
-                error instanceof Error
-                    ? error.message
-                    : 'Could not add the book to this list.'
+                error instanceof Error ? error.message : 'Could not add the book to this list.'
             )
         } finally {
             setIsAddingBook(false)
@@ -352,35 +349,26 @@ function Profile({ user, onLogout }: ProfileProps) {
 
     async function handleRemoveListBook(listId: string, itemId: string) {
         setListError('')
-
         try {
             await removeBookFromList(listId, itemId)
 
             setBookLists(current =>
                 current.map(list => {
                     if (list.id !== listId) return list
-
                     const remainingBooks = list.books
                         .filter(book => book.id !== itemId)
-                        .map((book, index) => ({
-                            ...book,
-                            position: index + 1,
-                        }))
+                        .map((book, index) => ({ ...book, position: index + 1 }))
 
                     return {
                         ...list,
                         books: remainingBooks,
-                        items: remainingBooks.map(
-                            ({ work, ...item }) => item
-                        ),
+                        items: remainingBooks.map(({ work, ...item }) => item),
                     }
                 })
             )
         } catch (error) {
             setListError(
-                error instanceof Error
-                    ? error.message
-                    : 'Could not remove the book.'
+                error instanceof Error ? error.message : 'Could not remove the book.'
             )
         }
     }
@@ -393,18 +381,10 @@ function Profile({ user, onLogout }: ProfileProps) {
         const list = bookLists.find(item => item.id === listId)
         if (!list) return
 
-        const currentIndex = list.books.findIndex(
-            book => book.id === itemId
-        )
+        const currentIndex = list.books.findIndex(book => book.id === itemId)
         const targetIndex = currentIndex + direction
 
-        if (
-            currentIndex < 0 ||
-            targetIndex < 0 ||
-            targetIndex >= list.books.length
-        ) {
-            return
-        }
+        if (currentIndex < 0 || targetIndex < 0 || targetIndex >= list.books.length) return
 
         const reorderedBooks = [...list.books]
         const [movedBook] = reorderedBooks.splice(currentIndex, 1)
@@ -412,7 +392,6 @@ function Profile({ user, onLogout }: ProfileProps) {
 
         const itemIds = reorderedBooks.map(book => book.id)
 
-        // Update the display immediately
         setBookLists(current =>
             current.map(item =>
                 item.id === listId
@@ -440,7 +419,6 @@ function Profile({ user, onLogout }: ProfileProps) {
                                 const updatedItem = updatedItems.find(
                                     updated => updated.id === book.id
                                 )
-
                                 return {
                                     ...book,
                                     position: updatedItem?.position ?? book.position,
@@ -452,12 +430,9 @@ function Profile({ user, onLogout }: ProfileProps) {
             )
         } catch (error) {
             setListError(
-                error instanceof Error
-                    ? error.message
-                    : 'Could not reorder the books.'
+                error instanceof Error ? error.message : 'Could not reorder the books.'
             )
 
-            // Reload the list from the server after a failed reorder
             try {
                 const savedLists = await getBookLists()
                 const refreshed = await Promise.all(
@@ -473,10 +448,12 @@ function Profile({ user, onLogout }: ProfileProps) {
                 )
                 setBookLists(refreshed)
             } catch {
-                // Keep the original error message
+                // Keep the original error message.
             }
         }
     }
+
+    const selectedList = bookLists.find(list => list.id === viewingListId)
 
     return (
         <main className="dashboard">
@@ -485,10 +462,7 @@ function Profile({ user, onLogout }: ProfileProps) {
             <section className="dashboard-content">
                 <div className="profile-overview">
                     <section className="profile-header">
-                        <div className="profile-avatar">
-                            {initial}
-                        </div>
-
+                        <div className="profile-avatar">{initial}</div>
                         <div className="profile-identity">
                             <h1>{user.username}</h1>
                         </div>
@@ -499,9 +473,7 @@ function Profile({ user, onLogout }: ProfileProps) {
                             <h2>Favourite Books</h2>
                         </div>
 
-                        {profileError && (
-                            <p className="search-error">{profileError}</p>
-                        )}
+                        {profileError && <p className="search-error">{profileError}</p>}
 
                         <div className="favourite-books-grid">
                             {favouriteBooks.map((book, index) => (
@@ -509,8 +481,18 @@ function Profile({ user, onLogout }: ProfileProps) {
                                     <button
                                         className="favourite-book-slot"
                                         type="button"
-                                        onClick={() => openBookSearch(index)}
-                                        aria-label={`Choose favourite book ${index + 1}`}
+                                        onClick={() => {
+                                            if (book) {
+                                                void bookInfo.handleSelectWork(book.work_id)
+                                            } else {
+                                                openBookSearch(index)
+                                            }
+                                        }}
+                                        aria-label={
+                                            book
+                                                ? `View information about ${book.title}`
+                                                : `Choose favourite book ${index + 1}`
+                                        }
                                     >
                                         {book ? (
                                             book.cover_image_url ? (
@@ -550,18 +532,119 @@ function Profile({ user, onLogout }: ProfileProps) {
                         </div>
                     </section>
 
-                    {/* Custom book lists */}
                     <section className="custom-book-lists-section">
                         <div className="profile-section-heading">
                             <h2>My Lists</h2>
+                            <button
+                                type="button"
+                                className="book-list-add-button"
+                                onClick={() => {
+                                    setListError('')
+                                    setIsCreateListModalOpen(true)
+                                }}
+                            >
+                                + New List
+                            </button>
                         </div>
 
-                        <form
-                            className="create-book-list-form"
-                            onSubmit={handleCreateList}
-                        >
-                            <h3>Create a New List</h3>
+                        {listError && <p className="search-error">{listError}</p>}
 
+                        {isLoadingLists ? (
+                            <p>Loading your lists...</p>
+                        ) : bookLists.length === 0 ? (
+                            <p className="empty-book-lists">
+                                You haven't created any lists yet.
+                            </p>
+                        ) : (
+                            <div className="book-lists-grid">
+                                {bookLists.map(list => (
+                                    <article
+                                        className="book-list-card book-list-preview"
+                                        key={list.id}
+                                    >
+                                        <button
+                                            type="button"
+                                            className="book-list-preview-open"
+                                            onClick={() => setViewingListId(list.id)}
+                                        >
+                                            <div className="book-list-header">
+                                                <div>
+                                                    <h3>{list.title}</h3>
+                                                    {list.description && <p>{list.description}</p>}
+                                                    <small>
+                                                        {list.isRanked ? 'Ranked' : 'Unranked'}
+                                                        {' · '}
+                                                        {list.books.length} books
+                                                    </small>
+                                                </div>
+                                            </div>
+                                        </button>
+
+                                        <div className="book-list-books book-list-preview-covers">
+                                            {list.books.slice(0, 5).map(book => (
+                                                <button
+                                                    key={book.id}
+                                                    type="button"
+                                                    className="book-list-preview-book"
+                                                    title={`View ${book.work.title}`}
+                                                    onClick={() => {
+                                                        void bookInfo.handleSelectWork(
+                                                            book.work.work_id
+                                                        )
+                                                    }}
+                                                >
+                                                    {book.work.cover_image_url ? (
+                                                        <img
+                                                            src={book.work.cover_image_url}
+                                                            alt={`Cover of ${book.work.title}`}
+                                                        />
+                                                    ) : (
+                                                        <span className="book-list-cover-placeholder">
+                                                            ▤
+                                                        </span>
+                                                    )}
+                                                </button>
+                                            ))}
+                                            {list.books.length === 0 && (
+                                                <span className="empty-book-list-preview">
+                                                    No books added yet
+                                                </span>
+                                            )}
+                                        </div>
+                                    </article>
+                                ))}
+                            </div>
+                        )}
+                    </section>
+                </div>
+            </section>
+
+            {/* Create list popup */}
+            {isCreateListModalOpen && (
+                <div
+                    className="favourite-book-modal-overlay"
+                    onClick={() => !isCreatingList && setIsCreateListModalOpen(false)}
+                >
+                    <section
+                        className="favourite-book-modal book-list-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="create-list-modal-title"
+                        onClick={event => event.stopPropagation()}
+                    >
+                        <button
+                            className="favourite-book-modal-close"
+                            type="button"
+                            onClick={() => setIsCreateListModalOpen(false)}
+                            disabled={isCreatingList}
+                            aria-label="Close popup"
+                        >
+                            ×
+                        </button>
+
+                        <h2 id="create-list-modal-title">Create a New List</h2>
+
+                        <form className="create-book-list-form" onSubmit={handleCreateList}>
                             <input
                                 type="text"
                                 value={newListTitle}
@@ -588,134 +671,197 @@ function Profile({ user, onLogout }: ProfileProps) {
                                 Rank the books in this list
                             </label>
 
+                            {listError && <p className="search-error">{listError}</p>}
+
                             <button type="submit" disabled={isCreatingList}>
                                 {isCreatingList ? 'Creating...' : 'Create List'}
                             </button>
                         </form>
-
-                        {listError && (
-                            <p className="search-error">{listError}</p>
-                        )}
-
-                        {isLoadingLists ? (
-                            <p>Loading your lists...</p>
-                        ) : bookLists.length === 0 ? (
-                            <p className="empty-book-lists">
-                                You haven't created any lists yet.
-                            </p>
-                        ) : (
-                            <div className="book-lists-grid">
-                                {bookLists.map(list => (
-                                    <article className="book-list-card" key={list.id}>
-                                        <div className="book-list-header">
-                                            <div>
-                                                <h3>{list.title}</h3>
-
-                                                {list.description && (
-                                                    <p>{list.description}</p>
-                                                )}
-
-                                                <small>
-                                                    {list.isRanked ? 'Ranked list' : 'Unranked list'}
-                                                    {' · '}
-                                                    {list.books.length} books
-                                                </small>
-                                            </div>
-
-                                            <button
-                                                type="button"
-                                                className="book-list-delete"
-                                                onClick={() => handleDeleteList(list.id)}
-                                                aria-label={`Delete ${list.title}`}
-                                                title="Delete list"
-                                            >
-                                                ×
-                                            </button>
-                                        </div>
-
-                                        <div className="book-list-books">
-                                            {list.books.map((book, index) => (
-                                                <div
-                                                    className="book-list-book"
-                                                    key={book.id}
-                                                >
-                                                    {list.isRanked && (
-                                                        <span className="book-list-rank">
-                                                            {index + 1}
-                                                        </span>
-                                                    )}
-
-                                                    {book.work.cover_image_url ? (
-                                                        <img
-                                                            src={book.work.cover_image_url}
-                                                            alt={`Cover of ${book.work.title}`}
-                                                        />
-                                                    ) : (
-                                                        <div className="book-list-cover-placeholder">
-                                                            ▤
-                                                        </div>
-                                                    )}
-
-                                                    <span className="book-list-book-title">
-                                                        {book.work.title}
-                                                    </span>
-
-                                                    <div className="book-list-book-actions">
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleMoveBook(list.id, book.id, -1)}
-                                                            disabled={index === 0}
-                                                            aria-label="Move book up"
-                                                            title="Move up"
-                                                        >
-                                                            ↑
-                                                        </button>
-
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleMoveBook(list.id, book.id, 1)}
-                                                            disabled={index === list.books.length - 1}
-                                                            aria-label="Move book down"
-                                                            title="Move down"
-                                                        >
-                                                            ↓
-                                                        </button>
-
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleRemoveListBook(list.id, book.id)}
-                                                            aria-label={`Remove ${book.work.title}`}
-                                                            title="Remove book"
-                                                        >
-                                                            ×
-                                                        </button>
-                                                    </div>
-                                                </div>
-                                            ))}
-                                        </div>
-
-                                        <button
-                                            className="book-list-add-button"
-                                            type="button"
-                                            onClick={() => openListBookSearch(list.id)}
-                                        >
-                                            + Add a Book
-                                        </button>
-                                    </article>
-                                ))}
-                            </div>
-                        )}
                     </section>
                 </div>
-            </section>
+            )}
+
+            {/* Full list popup */}
+            {selectedList && (
+                <div
+                    className="favourite-book-modal-overlay"
+                    onClick={() => !isAddingBook && setViewingListId(null)}
+                >
+                    <section
+                        className="favourite-book-modal book-list-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="full-list-modal-title"
+                        onClick={event => event.stopPropagation()}
+                    >
+                        <button
+                            className="favourite-book-modal-close"
+                            type="button"
+                            onClick={() => setViewingListId(null)}
+                            aria-label="Close popup"
+                            disabled={isAddingBook}
+                        >
+                            ×
+                        </button>
+
+                        <h2 id="full-list-modal-title">{selectedList.title}</h2>
+                        {selectedList.description && <p>{selectedList.description}</p>}
+
+                        <div className="book-list-modal-actions">
+                            <button type="button" onClick={() => openEditList(selectedList)}>
+                                Edit List
+                            </button>
+                            <button
+                                type="button"
+                                onClick={() => handleDeleteList(selectedList.id)}
+                            >
+                                Delete List
+                            </button>
+                        </div>
+
+                        <p className="book-list-mode-label">
+                            {selectedList.isRanked ? 'Ranked list' : 'Unranked list'}
+                        </p>
+
+                        <div className="book-list-books">
+                            {selectedList.books.map((book, index) => (
+                                <div className="book-list-book" key={book.id}>
+                                    {selectedList.isRanked && (
+                                        <span className="book-list-rank">{index + 1}</span>
+                                    )}
+
+                                    <button
+                                        type="button"
+                                        className="book-list-book-info"
+                                        onClick={() => {
+                                            void bookInfo.handleSelectWork(book.work.work_id)
+                                        }}
+                                        title={`View information about ${book.work.title}`}
+                                    >
+                                        {book.work.cover_image_url ? (
+                                            <img
+                                                src={book.work.cover_image_url}
+                                                alt={`Cover of ${book.work.title}`}
+                                            />
+                                        ) : (
+                                            <span className="book-list-cover-placeholder">
+                                                ▤
+                                            </span>
+                                        )}
+
+                                        <span className="book-list-book-title">
+                                            {book.work.title}
+                                        </span>
+                                    </button>
+
+                                    <div className="book-list-book-actions">
+                                        <button
+                                            type="button"
+                                            onClick={() => handleMoveBook(selectedList.id, book.id, -1)}
+                                            disabled={index === 0}
+                                            aria-label="Move book up"
+                                            title="Move up"
+                                        >
+                                            ↑
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleMoveBook(selectedList.id, book.id, 1)}
+                                            disabled={index === selectedList.books.length - 1}
+                                            aria-label="Move book down"
+                                            title="Move down"
+                                        >
+                                            ↓
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => handleRemoveListBook(selectedList.id, book.id)}
+                                            aria-label={`Remove ${book.work.title}`}
+                                            title="Remove book"
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <button
+                            className="book-list-add-button"
+                            type="button"
+                            onClick={() => openListBookSearch(selectedList.id)}
+                        >
+                            + Add a Book
+                        </button>
+                    </section>
+                </div>
+            )}
+
+            {/* Edit list popup */}
+            {editingListId && (
+                <div
+                    className="favourite-book-modal-overlay"
+                    onClick={() => !isSavingList && setEditingListId(null)}
+                >
+                    <section
+                        className="favourite-book-modal book-list-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="edit-list-modal-title"
+                        onClick={event => event.stopPropagation()}
+                    >
+                        <button
+                            className="favourite-book-modal-close"
+                            type="button"
+                            onClick={() => setEditingListId(null)}
+                            disabled={isSavingList}
+                            aria-label="Close popup"
+                        >
+                            ×
+                        </button>
+
+                        <h2 id="edit-list-modal-title">Edit List</h2>
+
+                        <form className="create-book-list-form" onSubmit={handleSaveListChanges}>
+                            <input
+                                type="text"
+                                value={editListTitle}
+                                onChange={event => setEditListTitle(event.target.value)}
+                                placeholder="List title"
+                                maxLength={100}
+                                required
+                            />
+
+                            <textarea
+                                value={editListDescription}
+                                onChange={event => setEditListDescription(event.target.value)}
+                                placeholder="Description (optional)"
+                                maxLength={500}
+                                rows={3}
+                            />
+
+                            <label className="book-list-ranked-option">
+                                <input
+                                    type="checkbox"
+                                    checked={editListRanked}
+                                    onChange={event => setEditListRanked(event.target.checked)}
+                                />
+                                Rank the books in this list
+                            </label>
+
+                            <button type="submit" disabled={isSavingList}>
+                                {isSavingList ? 'Saving...' : 'Save Changes'}
+                            </button>
+                        </form>
+                    </section>
+                </div>
+            )}
 
             {/* Favourite book search popup */}
             {selectedSlot !== null && (
                 <div
                     className="favourite-book-modal-overlay"
-                    onClick={() => {
-                        if (!isSavingFavourite) setSelectedSlot(null)
-                    }}
+                    onClick={() => !isSavingFavourite && setSelectedSlot(null)}
                 >
                     <section
                         className="favourite-book-modal"
@@ -734,14 +880,9 @@ function Profile({ user, onLogout }: ProfileProps) {
                             ×
                         </button>
 
-                        <h2 id="favourite-book-modal-title">
-                            Choose a Favourite Book
-                        </h2>
+                        <h2 id="favourite-book-modal-title">Choose a Favourite Book</h2>
 
-                        <form
-                            className="favourite-book-search"
-                            onSubmit={handleSearch}
-                        >
+                        <form className="favourite-book-search" onSubmit={handleSearch}>
                             <input
                                 type="text"
                                 value={searchQuery}
@@ -750,18 +891,12 @@ function Profile({ user, onLogout }: ProfileProps) {
                                 autoFocus
                                 disabled={isSavingFavourite}
                             />
-
-                            <button
-                                type="submit"
-                                disabled={isSearching || isSavingFavourite}
-                            >
+                            <button type="submit" disabled={isSearching || isSavingFavourite}>
                                 {isSearching ? 'Searching...' : 'Search'}
                             </button>
                         </form>
 
-                        {searchError && (
-                            <p className="search-error">{searchError}</p>
-                        )}
+                        {searchError && <p className="search-error">{searchError}</p>}
 
                         {searchResults.length > 0 && (
                             <div className="favourite-book-search-results">
@@ -776,31 +911,24 @@ function Profile({ user, onLogout }: ProfileProps) {
                                         {book.cover_image_url ? (
                                             <img src={book.cover_image_url} alt="" />
                                         ) : (
-                                            <div className="favourite-book-result-placeholder">
-                                                ▤
-                                            </div>
+                                            <div className="favourite-book-result-placeholder">▤</div>
                                         )}
-
                                         <span>{book.title}</span>
                                     </button>
                                 ))}
                             </div>
                         )}
 
-                        {isSavingFavourite && (
-                            <p>Saving favourite book...</p>
-                        )}
+                        {isSavingFavourite && <p>Saving favourite book...</p>}
                     </section>
                 </div>
             )}
 
-            {/* Separate custom-list book search popup */}
+            {/* Add book to list popup */}
             {selectedListId !== null && (
                 <div
                     className="favourite-book-modal-overlay"
-                    onClick={() => {
-                        if (!isAddingBook) setSelectedListId(null)
-                    }}
+                    onClick={() => !isAddingBook && setSelectedListId(null)}
                 >
                     <section
                         className="favourite-book-modal"
@@ -819,14 +947,9 @@ function Profile({ user, onLogout }: ProfileProps) {
                             ×
                         </button>
 
-                        <h2 id="list-book-modal-title">
-                            Add a Book to Your List
-                        </h2>
+                        <h2 id="list-book-modal-title">Add a Book to Your List</h2>
 
-                        <form
-                            className="favourite-book-search"
-                            onSubmit={handleListSearch}
-                        >
+                        <form className="favourite-book-search" onSubmit={handleListSearch}>
                             <input
                                 type="text"
                                 value={listSearchQuery}
@@ -835,18 +958,12 @@ function Profile({ user, onLogout }: ProfileProps) {
                                 autoFocus
                                 disabled={isAddingBook}
                             />
-
-                            <button
-                                type="submit"
-                                disabled={isSearchingList || isAddingBook}
-                            >
+                            <button type="submit" disabled={isSearchingList || isAddingBook}>
                                 {isSearchingList ? 'Searching...' : 'Search'}
                             </button>
                         </form>
 
-                        {listSearchError && (
-                            <p className="search-error">{listSearchError}</p>
-                        )}
+                        {listSearchError && <p className="search-error">{listSearchError}</p>}
 
                         {listSearchResults.length > 0 && (
                             <div className="favourite-book-search-results">
@@ -861,11 +978,8 @@ function Profile({ user, onLogout }: ProfileProps) {
                                         {book.cover_image_url ? (
                                             <img src={book.cover_image_url} alt="" />
                                         ) : (
-                                            <div className="favourite-book-result-placeholder">
-                                                ▤
-                                            </div>
+                                            <div className="favourite-book-result-placeholder">▤</div>
                                         )}
-
                                         <span>{book.title}</span>
                                     </button>
                                 ))}
@@ -875,6 +989,29 @@ function Profile({ user, onLogout }: ProfileProps) {
                         {isAddingBook && <p>Adding book to list...</p>}
                     </section>
                 </div>
+            )}
+
+            {/* Shared book, author and series information popup */}
+            {bookInfo.isLoadingItem && (
+                <div className="information-modal-overlay">
+                    <section className="information-modal" role="dialog" aria-modal="true">
+                        <p>Loading information...</p>
+                    </section>
+                </div>
+            )}
+
+            {bookInfo.searchError && (
+                <p className="search-error">{bookInfo.searchError}</p>
+            )}
+
+            {bookInfo.selectedItem && (
+                <InformationModal
+                    selectedItem={bookInfo.selectedItem}
+                    onClose={() => bookInfo.setSelectedItem(null)}
+                    onSelectWork={bookInfo.handleSelectWork}
+                    onSelectAuthor={bookInfo.handleSelectAuthor}
+                    onSelectSeries={bookInfo.handleSelectSeries}
+                />
             )}
         </main>
     )
