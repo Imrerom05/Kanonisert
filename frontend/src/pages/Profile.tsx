@@ -6,21 +6,15 @@ import { searchWorks, getFullWork } from '../api/works'
 import {
     getFavouriteBooks,
     saveFavouriteBook,
+    removeFavouriteBook,
 } from '../api/favourites'
 import Navigation from '../components/layout/Navigation'
-import { removeFavouriteBook } from '../api/favourites'
 
 interface ProfileProps {
     user: User
     onLogout: () => void
 }
 
-/**
- * Profile page.
- *
- * Displays the user's profile information
- * and four saved favourite book selections.
- */
 function Profile({ user, onLogout }: ProfileProps) {
     const initial = user.username.charAt(0).toUpperCase()
 
@@ -33,10 +27,10 @@ function Profile({ user, onLogout }: ProfileProps) {
     const [searchResults, setSearchResults] = useState<Work[]>([])
     const [isSearching, setIsSearching] = useState(false)
     const [isSavingFavourite, setIsSavingFavourite] = useState(false)
+    const [removingSlot, setRemovingSlot] = useState<number | null>(null)
     const [searchError, setSearchError] = useState('')
     const [profileError, setProfileError] = useState('')
 
-    /** Loads the user's saved favourite books. */
     useEffect(() => {
         let cancelled = false
 
@@ -47,7 +41,6 @@ function Profile({ user, onLogout }: ProfileProps) {
                 const loadedBooks = await Promise.all(
                     savedFavourites.map(async favourite => {
                         const work = await getFullWork(favourite.workId)
-
                         return {
                             position: favourite.position,
                             book: work,
@@ -79,7 +72,6 @@ function Profile({ user, onLogout }: ProfileProps) {
         }
     }, [])
 
-    /** Opens the popup for a selected favourite book slot. */
     function openBookSearch(slot: number) {
         setSelectedSlot(slot)
         setSearchQuery('')
@@ -87,7 +79,6 @@ function Profile({ user, onLogout }: ProfileProps) {
         setSearchError('')
     }
 
-    /** Searches the Book API for books. */
     async function handleSearch(event: FormEvent<HTMLFormElement>) {
         event.preventDefault()
 
@@ -111,7 +102,6 @@ function Profile({ user, onLogout }: ProfileProps) {
         }
     }
 
-    /** Saves a selected book in the database and updates the profile. */
     async function selectFavouriteBook(book: Work) {
         if (selectedSlot === null) return
 
@@ -139,25 +129,21 @@ function Profile({ user, onLogout }: ProfileProps) {
         }
     }
 
-    /** Removes the favourite book from the selected slot. */
-    async function handleRemoveFavourite() {
-        if (selectedSlot === null) return
-
+    /** Removes a favourite book directly from its profile slot. */
+    async function handleRemoveFavourite(slot: number) {
         setIsSavingFavourite(true)
-        setSearchError('')
+        setProfileError('')
 
         try {
-            await removeFavouriteBook(selectedSlot + 1)
+            await removeFavouriteBook(slot + 1)
 
             setFavouriteBooks(currentBooks =>
                 currentBooks.map((book, index) =>
-                    index === selectedSlot ? null : book
+                    index === slot ? null : book
                 )
             )
-
-            setSelectedSlot(null)
         } catch (error) {
-            setSearchError(
+            setProfileError(
                 error instanceof Error
                     ? error.message
                     : 'Could not remove favourite book.'
@@ -170,7 +156,6 @@ function Profile({ user, onLogout }: ProfileProps) {
     return (
         <main className="dashboard">
             <Navigation onLogout={onLogout} />
-
 
             <section className="dashboard-content">
                 <div className="profile-overview">
@@ -195,16 +180,15 @@ function Profile({ user, onLogout }: ProfileProps) {
 
                         <div className="favourite-books-grid">
                             {favouriteBooks.map((book, index) => (
-                                <button
-                                    className="favourite-book-slot"
-                                    key={index}
-                                    type="button"
-                                    onClick={() => openBookSearch(index)}
-                                    aria-label={`Choose favourite book ${index + 1}`}
-                                >
-                                    {book ? (
-                                        <>
-                                            {book.cover_image_url ? (
+                                <div className="favourite-book-card" key={index}>
+                                    <button
+                                        className="favourite-book-slot"
+                                        type="button"
+                                        onClick={() => openBookSearch(index)}
+                                        aria-label={`Choose favourite book ${index + 1}`}
+                                    >
+                                        {book ? (
+                                            book.cover_image_url ? (
                                                 <img
                                                     className="favourite-book-cover"
                                                     src={book.cover_image_url}
@@ -215,21 +199,33 @@ function Profile({ user, onLogout }: ProfileProps) {
                                                     <span>▤</span>
                                                     <small>{book.title}</small>
                                                 </div>
-                                            )}
-                                        </>
-                                    ) : (
-                                        <div className="favourite-book-placeholder">
-                                            <span>+</span>
-                                            <small>Add a book</small>
-                                        </div>
+                                            )
+                                        ) : (
+                                            <div className="favourite-book-placeholder">
+                                                <span>+</span>
+                                                <small>Add a book</small>
+                                            </div>
+                                        )}
+                                    </button>
+
+                                    {book && (
+                                        <button
+                                            className="favourite-book-remove"
+                                            type="button"
+                                            aria-label={`Remove ${book.title} from favourites`}
+                                            title="Remove favourite"
+                                            disabled={isSavingFavourite}
+                                            onClick={() => handleRemoveFavourite(index)}
+                                        >
+                                            ×
+                                        </button>
                                     )}
-                                </button>
+                                </div>
                             ))}
                         </div>
                     </section>
                 </div>
             </section>
-
 
             {selectedSlot !== null && (
                 <div
@@ -259,19 +255,6 @@ function Profile({ user, onLogout }: ProfileProps) {
                             Choose a Favourite Book
                         </h2>
 
-                        <p>Search the library and select a book for your profile.</p>
-
-                        {favouriteBooks[selectedSlot] && (
-                            <button
-                                type="button"
-                                className="remove-favourite-button"
-                                onClick={handleRemoveFavourite}
-                                disabled={isSavingFavourite}
-                            >
-                                Remove Favourite
-                            </button>
-                        )}
-
                         <form
                             className="favourite-book-search"
                             onSubmit={handleSearch}
@@ -285,7 +268,10 @@ function Profile({ user, onLogout }: ProfileProps) {
                                 disabled={isSavingFavourite}
                             />
 
-                            <button type="submit" disabled={isSearching || isSavingFavourite}>
+                            <button
+                                type="submit"
+                                disabled={isSearching || isSavingFavourite}
+                            >
                                 {isSearching ? 'Searching...' : 'Search'}
                             </button>
                         </form>

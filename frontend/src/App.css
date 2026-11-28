@@ -871,27 +871,59 @@ button {
   object-fit: cover;
 }
 
-/* -----------------------------------------------------
-   PROFILE FEATURE: PROFILE READING AREA
-   ----------------------------------------------------- */
-
-.profile-reading-section {
-  width: 100%;
-  margin-top: 45px;
-  padding: 30px 0;
-  background: transparent;
-  border: none;
-  border-top: 1px solid var(--border);
+.favourite-book-card {
+  position: relative;
+  min-width: 0;
 }
 
-.profile-reading-section h2 {
-  margin-top: 5px;
+.favourite-book-remove {
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  z-index: 2;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--gold);
+  border-radius: 50%;
+  background: rgba(16, 16, 15, 0.92);
+  color: var(--cream);
+  font-family: Arial, sans-serif;
+  font-size: 22px;
+  line-height: 1;
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.85);
+  transition: opacity 0.18s, transform 0.18s, background 0.18s;
+  cursor: pointer;
 }
 
-.profile-reading-section p {
-  margin: 14px 0 0;
-  color: var(--muted);
-  font-size: 18px;
+.favourite-book-card:hover .favourite-book-remove,
+.favourite-book-card:focus-within .favourite-book-remove {
+  opacity: 1;
+  visibility: visible;
+  transform: scale(1);
+}
+
+.favourite-book-remove:hover:not(:disabled) {
+  background: var(--burgundy);
+  border-color: var(--gold-hover);
+}
+
+.favourite-book-remove:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (hover: none) {
+  .favourite-book-remove {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+  }
 }
 
 /* -----------------------------------------------------
