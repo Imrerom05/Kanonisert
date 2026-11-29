@@ -21,6 +21,7 @@ import {
 import { useBookSearch } from '../hooks/useBookSearch'
 import InformationModal from '../components/popup/DetailsPopup'
 import Navigation from '../components/layout/Navigation'
+import BookListPopup from '../components/popup/BookListPopup'
 
 interface ProfileProps {
     user: User
@@ -683,178 +684,22 @@ function Profile({ user, onLogout }: ProfileProps) {
 
             {/* Full list popup */}
             {selectedList && (
-                <div
-                    className="favourite-book-modal-overlay"
-                    onClick={() => !isAddingBook && setViewingListId(null)}
-                >
-                    <section
-                        className="favourite-book-modal book-list-modal"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="full-list-modal-title"
-                        onClick={event => event.stopPropagation()}
-                    >
-                        <button
-                            className="favourite-book-modal-close"
-                            type="button"
-                            onClick={() => setViewingListId(null)}
-                            aria-label="Close popup"
-                            disabled={isAddingBook}
-                        >
-                            ×
-                        </button>
-
-                        <h2 id="full-list-modal-title">{selectedList.title}</h2>
-                        {selectedList.description && <p>{selectedList.description}</p>}
-
-                        <div className="book-list-modal-actions">
-                            <button type="button" onClick={() => openEditList(selectedList)}>
-                                Edit List
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => handleDeleteList(selectedList.id)}
-                            >
-                                Delete List
-                            </button>
-                        </div>
-
-                        <p className="book-list-mode-label">
-                            {selectedList.isRanked ? 'Ranked list' : 'Unranked list'}
-                        </p>
-
-                        <div className="book-list-books">
-                            {selectedList.books.map((book, index) => (
-                                <div className="book-list-book" key={book.id}>
-                                    {selectedList.isRanked && (
-                                        <span className="book-list-rank">{index + 1}</span>
-                                    )}
-
-                                    <button
-                                        type="button"
-                                        className="book-list-book-info"
-                                        onClick={() => {
-                                            void bookInfo.handleSelectWork(book.work.work_id)
-                                        }}
-                                        title={`View information about ${book.work.title}`}
-                                    >
-                                        {book.work.cover_image_url ? (
-                                            <img
-                                                src={book.work.cover_image_url}
-                                                alt={`Cover of ${book.work.title}`}
-                                            />
-                                        ) : (
-                                            <span className="book-list-cover-placeholder">
-                                                ▤
-                                            </span>
-                                        )}
-
-                                        <span className="book-list-book-title">
-                                            {book.work.title}
-                                        </span>
-                                    </button>
-
-                                    <div className="book-list-book-actions">
-                                        <button
-                                            type="button"
-                                            onClick={() => handleMoveBook(selectedList.id, book.id, -1)}
-                                            disabled={index === 0}
-                                            aria-label="Move book up"
-                                            title="Move up"
-                                        >
-                                            ↑
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleMoveBook(selectedList.id, book.id, 1)}
-                                            disabled={index === selectedList.books.length - 1}
-                                            aria-label="Move book down"
-                                            title="Move down"
-                                        >
-                                            ↓
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleRemoveListBook(selectedList.id, book.id)}
-                                            aria-label={`Remove ${book.work.title}`}
-                                            title="Remove book"
-                                        >
-                                            ×
-                                        </button>
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-
-                        <button
-                            className="book-list-add-button"
-                            type="button"
-                            onClick={() => openListBookSearch(selectedList.id)}
-                        >
-                            + Add a Book
-                        </button>
-                    </section>
-                </div>
-            )}
-
-            {/* Edit list popup */}
-            {editingListId && (
-                <div
-                    className="favourite-book-modal-overlay"
-                    onClick={() => !isSavingList && setEditingListId(null)}
-                >
-                    <section
-                        className="favourite-book-modal book-list-modal"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="edit-list-modal-title"
-                        onClick={event => event.stopPropagation()}
-                    >
-                        <button
-                            className="favourite-book-modal-close"
-                            type="button"
-                            onClick={() => setEditingListId(null)}
-                            disabled={isSavingList}
-                            aria-label="Close popup"
-                        >
-                            ×
-                        </button>
-
-                        <h2 id="edit-list-modal-title">Edit List</h2>
-
-                        <form className="create-book-list-form" onSubmit={handleSaveListChanges}>
-                            <input
-                                type="text"
-                                value={editListTitle}
-                                onChange={event => setEditListTitle(event.target.value)}
-                                placeholder="List title"
-                                maxLength={100}
-                                required
-                            />
-
-                            <textarea
-                                value={editListDescription}
-                                onChange={event => setEditListDescription(event.target.value)}
-                                placeholder="Description (optional)"
-                                maxLength={500}
-                                rows={3}
-                            />
-
-                            <label className="book-list-ranked-option">
-                                <input
-                                    type="checkbox"
-                                    checked={editListRanked}
-                                    onChange={event => setEditListRanked(event.target.checked)}
-                                />
-                                Rank the books in this list
-                            </label>
-
-                            <button type="submit" disabled={isSavingList}>
-                                {isSavingList ? 'Saving...' : 'Save Changes'}
-                            </button>
-                        </form>
-                    </section>
-                </div>
+                <BookListPopup
+                    list={selectedList}
+                    onClose={() => setViewingListId(null)}
+                    onEdit={() => openEditList(selectedList)}
+                    onDelete={() => handleDeleteList(selectedList.id)}
+                    onAddBook={() => openListBookSearch(selectedList.id)}
+                    onRemoveBook={itemId =>
+                        handleRemoveListBook(selectedList.id, itemId)
+                    }
+                    onMoveBook={(itemId, direction) =>
+                        handleMoveBook(selectedList.id, itemId, direction)
+                    }
+                    onSelectBook={workId => {
+                        void bookInfo.handleSelectWork(workId)
+                    }}
+                />
             )}
 
             {/* Favourite book search popup */}
