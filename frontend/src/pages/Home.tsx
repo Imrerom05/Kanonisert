@@ -9,7 +9,7 @@ import type {
 import type { SelectedItem } from '../hooks/useBookSearch'
 import type { SearchType } from '../api/works'
 import Navigation from '../components/layout/Navigation'
-import InformationModal from '../components/books/InformationModal'
+import InformationModal from '../components/popup/InformationModal'
 
 interface HomeProps {
     user: User

@@ -81,3 +81,16 @@ export async function getFullSeries(
 
   return response.json()
 }
+
+
+
+/** Fetches basic book information without authors or series. */
+export async function getWork(workId: number): Promise<Work> {
+  const response = await fetch(`${BOOK_API_URL}/${workId}`)
+
+  if (!response.ok) {
+    throw new Error('Could not fetch book information.')
+  }
+
+  return response.json()
+}

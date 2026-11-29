@@ -2,7 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { User } from '../api/auth'
 import type { Work } from '../types/work'
-import { searchWorks, getFullWork } from '../api/works'
+import { searchWorks, getWork, getFullWork } from '../api/works'
 import {
     getFavouriteBooks,
     saveFavouriteBook,
@@ -19,8 +19,9 @@ import {
     type BookListWithWorks,
 } from '../api/bookLists'
 import { useBookSearch } from '../hooks/useBookSearch'
-import InformationModal from '../components/books/InformationModal'
+import InformationModal from '../components/popup/InformationModal'
 import Navigation from '../components/layout/Navigation'
+
 
 interface ProfileProps {
     user: User
@@ -70,6 +71,9 @@ function Profile({ user, onLogout }: ProfileProps) {
     const [isSearchingList, setIsSearchingList] = useState(false)
     const [isAddingBook, setIsAddingBook] = useState(false)
     const [listSearchError, setListSearchError] = useState('')
+    const [loadedBookListIds, setLoadedBookListIds] = useState<string[]>([])
+    const [loadingBookListId, setLoadingBookListId] = useState<string | null>(null)
+    const [listLoadingError, setListLoadingError] = useState('')
 
     useEffect(() => {
         let cancelled = false
@@ -109,30 +113,81 @@ function Profile({ user, onLogout }: ProfileProps) {
         async function loadBookLists() {
             try {
                 const savedLists = await getBookLists()
-                const listsWithWorks = await Promise.all(
+
+                const listsWithPreviews = await Promise.all(
                     savedLists.map(async list => ({
                         ...list,
                         books: await Promise.all(
-                            list.items.map(async item => ({
+                            list.items.slice(0, 5).map(async item => ({
                                 ...item,
-                                work: await getFullWork(item.workId),
+                                work: await getWork(item.workId),
                             }))
                         ),
                     }))
                 )
 
-                if (!cancelled) setBookLists(listsWithWorks)
+                if (!cancelled) {
+                    setBookLists(listsWithPreviews)
+                }
             } catch (error) {
                 console.error('Could not load book lists:', error)
-                if (!cancelled) setListError('Could not load your book lists.')
+                if (!cancelled) {
+                    setListError('Could not load your book lists.')
+                }
             } finally {
-                if (!cancelled) setIsLoadingLists(false)
+                if (!cancelled) {
+                    setIsLoadingLists(false)
+                }
             }
         }
 
         loadBookLists()
-        return () => { cancelled = true }
+
+        return () => {
+            cancelled = true
+        }
     }, [])
+
+    async function openBookList(listId: string) {
+        setViewingListId(listId)
+        setListLoadingError('')
+
+        // Don't fetch the same list again if it has already been loaded.
+        if (loadedBookListIds.includes(listId)) return
+
+        const list = bookLists.find(item => item.id === listId)
+        if (!list) return
+
+        setLoadingBookListId(listId)
+
+        try {
+            const fullBooks = await Promise.all(
+                list.items.map(async item => ({
+                    ...item,
+                    work: await getFullWork(item.workId),
+                }))
+            )
+
+            setBookLists(current =>
+                current.map(item =>
+                    item.id === listId
+                        ? { ...item, books: fullBooks }
+                        : item
+                )
+            )
+
+            setLoadedBookListIds(current =>
+                current.includes(listId) ? current : [...current, listId]
+            )
+        } catch (error) {
+            console.error('Could not load full book list:', error)
+            setListLoadingError('Could not load the books in this list. Please try again.')
+        } finally {
+            setLoadingBookListId(current =>
+                current === listId ? null : current
+            )
+        }
+    }
 
     function openBookSearch(slot: number) {
         setSelectedSlot(slot)
@@ -273,9 +328,15 @@ function Profile({ user, onLogout }: ProfileProps) {
         if (!window.confirm('Are you sure you want to delete this list?')) return
 
         setListError('')
+
         try {
             await deleteBookList(listId)
+
             setBookLists(current => current.filter(list => list.id !== listId))
+
+            setLoadedBookListIds(current =>
+                current.filter(id => id !== listId)
+            )
 
             if (viewingListId === listId) setViewingListId(null)
             if (selectedListId === listId) setSelectedListId(null)
@@ -317,30 +378,54 @@ function Profile({ user, onLogout }: ProfileProps) {
     async function handleAddBookToList(book: Work) {
         if (!selectedListId) return
 
+        const targetList = bookLists.find(list => list.id === selectedListId)
+        if (!targetList) return
+
+        const isListLoaded = loadedBookListIds.includes(selectedListId)
+        const shouldAddToPreview = targetList.items.length < 5
+
         setIsAddingBook(true)
         setListSearchError('')
 
         try {
             const item = await addBookToList(selectedListId, book.work_id)
 
+            // Fully loaded lists need full book details.
+            // Unloaded lists only need details if the new book enters the first five.
+            const addedWork = isListLoaded
+                ? await getFullWork(item.workId)
+                : shouldAddToPreview
+                    ? await getWork(item.workId)
+                    : null
+
             setBookLists(current =>
-                current.map(list =>
-                    list.id === selectedListId
-                        ? {
-                            ...list,
-                            items: [...list.items, item].sort(
-                                (a, b) => a.position - b.position
-                            ),
-                            books: [...list.books, { ...item, work: book }]
-                                .sort((a, b) => a.position - b.position),
-                        }
-                        : list
-                )
+                current.map(list => {
+                    if (list.id !== selectedListId) return list
+
+                    const nextItems = [...list.items, item].sort(
+                        (a, b) => a.position - b.position
+                    )
+
+                    const nextBooks = addedWork
+                        ? [...list.books, { ...item, work: addedWork }].sort(
+                            (a, b) => a.position - b.position
+                        )
+                        : list.books
+
+                    return {
+                        ...list,
+                        items: nextItems,
+                        books: nextBooks,
+                    }
+                })
             )
+
             setSelectedListId(null)
         } catch (error) {
             setListSearchError(
-                error instanceof Error ? error.message : 'Could not add the book to this list.'
+                error instanceof Error
+                    ? error.message
+                    : 'Could not add the book to this list.'
             )
         } finally {
             setIsAddingBook(false)
@@ -349,26 +434,48 @@ function Profile({ user, onLogout }: ProfileProps) {
 
     async function handleRemoveListBook(listId: string, itemId: string) {
         setListError('')
+
         try {
             await removeBookFromList(listId, itemId)
 
             setBookLists(current =>
                 current.map(list => {
                     if (list.id !== listId) return list
+
+                    // Preserve every item, including books not currently loaded.
+                    const remainingItems = list.items
+                        .filter(item => item.id !== itemId)
+                        .map((item, index) => ({
+                            ...item,
+                            position: index + 1,
+                        }))
+
+                    // Update only the books currently loaded in memory.
                     const remainingBooks = list.books
                         .filter(book => book.id !== itemId)
-                        .map((book, index) => ({ ...book, position: index + 1 }))
+                        .map(book => {
+                            const updatedItem = remainingItems.find(
+                                item => item.id === book.id
+                            )
+
+                            return {
+                                ...book,
+                                position: updatedItem?.position ?? book.position,
+                            }
+                        })
 
                     return {
                         ...list,
+                        items: remainingItems,
                         books: remainingBooks,
-                        items: remainingBooks.map(({ work, ...item }) => item),
                     }
                 })
             )
         } catch (error) {
             setListError(
-                error instanceof Error ? error.message : 'Could not remove the book.'
+                error instanceof Error
+                    ? error.message
+                    : 'Could not remove the book.'
             )
         }
     }
@@ -380,6 +487,9 @@ function Profile({ user, onLogout }: ProfileProps) {
     ) {
         const list = bookLists.find(item => item.id === listId)
         if (!list) return
+
+        const originalBooks = list.books
+        const originalItems = list.items
 
         const currentIndex = list.books.findIndex(book => book.id === itemId)
         const targetIndex = currentIndex + direction
@@ -419,6 +529,7 @@ function Profile({ user, onLogout }: ProfileProps) {
                                 const updatedItem = updatedItems.find(
                                     updated => updated.id === book.id
                                 )
+
                                 return {
                                     ...book,
                                     position: updatedItem?.position ?? book.position,
@@ -430,26 +541,23 @@ function Profile({ user, onLogout }: ProfileProps) {
             )
         } catch (error) {
             setListError(
-                error instanceof Error ? error.message : 'Could not reorder the books.'
+                error instanceof Error
+                    ? error.message
+                    : 'Could not reorder the books.'
             )
 
-            try {
-                const savedLists = await getBookLists()
-                const refreshed = await Promise.all(
-                    savedLists.map(async savedList => ({
-                        ...savedList,
-                        books: await Promise.all(
-                            savedList.items.map(async item => ({
-                                ...item,
-                                work: await getFullWork(item.workId),
-                            }))
-                        ),
-                    }))
+            // Restore the original data for this list only.
+            setBookLists(current =>
+                current.map(item =>
+                    item.id === listId
+                        ? {
+                            ...item,
+                            items: originalItems,
+                            books: originalBooks,
+                        }
+                        : item
                 )
-                setBookLists(refreshed)
-            } catch {
-                // Keep the original error message.
-            }
+            )
         }
     }
 
@@ -565,7 +673,7 @@ function Profile({ user, onLogout }: ProfileProps) {
                                         <button
                                             type="button"
                                             className="book-list-preview-open"
-                                            onClick={() => setViewingListId(list.id)}
+                                            onClick={() => void openBookList(list.id)}
                                         >
                                             <div className="book-list-header">
                                                 <div>
@@ -574,7 +682,7 @@ function Profile({ user, onLogout }: ProfileProps) {
                                                     <small>
                                                         {list.isRanked ? 'Ranked' : 'Unranked'}
                                                         {' · '}
-                                                        {list.books.length} books
+                                                        {list.items.length} books
                                                     </small>
                                                 </div>
                                             </div>
@@ -605,7 +713,7 @@ function Profile({ user, onLogout }: ProfileProps) {
                                                     )}
                                                 </button>
                                             ))}
-                                            {list.books.length === 0 && (
+                                            {list.items.length === 0 && (
                                                 <span className="empty-book-list-preview">
                                                     No books added yet
                                                 </span>
@@ -681,6 +789,7 @@ function Profile({ user, onLogout }: ProfileProps) {
                 </div>
             )}
 
+
             {/* Full list popup */}
             {selectedList && (
                 <div
@@ -724,78 +833,104 @@ function Profile({ user, onLogout }: ProfileProps) {
                         </p>
 
                         <div className="book-list-books">
-                            {selectedList.books.map((book, index) => (
-                                <div className="book-list-book" key={book.id}>
-                                    {selectedList.isRanked && (
-                                        <span className="book-list-rank">{index + 1}</span>
-                                    )}
-
+                            {loadingBookListId === selectedList.id ? (
+                                <p>Loading books...</p>
+                            ) : listLoadingError ? (
+                                <div>
+                                    <p className="search-error">{listLoadingError}</p>
                                     <button
                                         type="button"
-                                        className="book-list-book-info"
-                                        onClick={() => {
-                                            void bookInfo.handleSelectWork(book.work.work_id)
-                                        }}
-                                        title={`View information about ${book.work.title}`}
+                                        onClick={() => void openBookList(selectedList.id)}
                                     >
-                                        {book.work.cover_image_url ? (
-                                            <img
-                                                src={book.work.cover_image_url}
-                                                alt={`Cover of ${book.work.title}`}
-                                            />
-                                        ) : (
-                                            <span className="book-list-cover-placeholder">
-                                                ▤
-                                            </span>
+                                        Try Again
+                                    </button>
+                                </div>
+                            ) : selectedList.books.length === 0 ? (
+                                <p className="empty-book-list-preview">
+                                    No books added yet
+                                </p>
+                            ) : (
+                                selectedList.books.map((book, index) => (
+                                    <div className="book-list-book" key={book.id}>
+                                        {selectedList.isRanked && (
+                                            <span className="book-list-rank">{index + 1}</span>
                                         )}
 
-                                        <span className="book-list-book-title">
-                                            {book.work.title}
-                                        </span>
-                                    </button>
+                                        <button
+                                            type="button"
+                                            className="book-list-book-info"
+                                            onClick={() => {
+                                                void bookInfo.handleSelectWork(book.work.work_id)
+                                            }}
+                                            title={`View information about ${book.work.title}`}
+                                        >
+                                            {book.work.cover_image_url ? (
+                                                <img
+                                                    src={book.work.cover_image_url}
+                                                    alt={`Cover of ${book.work.title}`}
+                                                />
+                                            ) : (
+                                                <span className="book-list-cover-placeholder">
+                                                    ▤
+                                                </span>
+                                            )}
 
-                                    <div className="book-list-book-actions">
-                                        <button
-                                            type="button"
-                                            onClick={() => handleMoveBook(selectedList.id, book.id, -1)}
-                                            disabled={index === 0}
-                                            aria-label="Move book up"
-                                            title="Move up"
-                                        >
-                                            ↑
+                                            <span className="book-list-book-title">
+                                                {book.work.title}
+                                            </span>
                                         </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleMoveBook(selectedList.id, book.id, 1)}
-                                            disabled={index === selectedList.books.length - 1}
-                                            aria-label="Move book down"
-                                            title="Move down"
-                                        >
-                                            ↓
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => handleRemoveListBook(selectedList.id, book.id)}
-                                            aria-label={`Remove ${book.work.title}`}
-                                            title="Remove book"
-                                        >
-                                            ×
-                                        </button>
+
+                                        <div className="book-list-book-actions">
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleMoveBook(selectedList.id, book.id, -1)
+                                                }
+                                                disabled={index === 0}
+                                                aria-label="Move book up"
+                                                title="Move up"
+                                            >
+                                                ↑
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleMoveBook(selectedList.id, book.id, 1)
+                                                }
+                                                disabled={index === selectedList.books.length - 1}
+                                                aria-label="Move book down"
+                                                title="Move down"
+                                            >
+                                                ↓
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    handleRemoveListBook(selectedList.id, book.id)
+                                                }
+                                                aria-label={`Remove ${book.work.title}`}
+                                                title="Remove book"
+                                            >
+                                                ×
+                                            </button>
+                                        </div>
                                     </div>
-                                </div>
-                            ))}
+                                ))
+                            )}
                         </div>
 
                         <button
                             className="book-list-add-button"
                             type="button"
                             onClick={() => openListBookSearch(selectedList.id)}
+                            disabled={loadingBookListId === selectedList.id}
                         >
                             + Add a Book
                         </button>
                     </section>
                 </div>
             )}
+
 
             {/* Edit list popup */}
             {editingListId && (
