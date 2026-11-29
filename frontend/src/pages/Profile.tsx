@@ -22,6 +22,8 @@ import { useBookSearch } from '../hooks/useBookSearch'
 import InformationModal from '../components/popup/DetailsPopup'
 import Navigation from '../components/layout/Navigation'
 import BookListPopup from '../components/popup/BookListPopup'
+import CreateBookListPopup from '../components/popup/CreateBookListPopup'
+import EditBookListPopup from '../components/popup/EditBookListPopup'
 
 interface ProfileProps {
     user: User
@@ -622,64 +624,18 @@ function Profile({ user, onLogout }: ProfileProps) {
 
             {/* Create list popup */}
             {isCreateListModalOpen && (
-                <div
-                    className="favourite-book-modal-overlay"
-                    onClick={() => !isCreatingList && setIsCreateListModalOpen(false)}
-                >
-                    <section
-                        className="favourite-book-modal book-list-modal"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="create-list-modal-title"
-                        onClick={event => event.stopPropagation()}
-                    >
-                        <button
-                            className="favourite-book-modal-close"
-                            type="button"
-                            onClick={() => setIsCreateListModalOpen(false)}
-                            disabled={isCreatingList}
-                            aria-label="Close popup"
-                        >
-                            ×
-                        </button>
-
-                        <h2 id="create-list-modal-title">Create a New List</h2>
-
-                        <form className="create-book-list-form" onSubmit={handleCreateList}>
-                            <input
-                                type="text"
-                                value={newListTitle}
-                                onChange={event => setNewListTitle(event.target.value)}
-                                placeholder="List title"
-                                maxLength={100}
-                                required
-                            />
-
-                            <textarea
-                                value={newListDescription}
-                                onChange={event => setNewListDescription(event.target.value)}
-                                placeholder="Description (optional)"
-                                maxLength={500}
-                                rows={3}
-                            />
-
-                            <label className="book-list-ranked-option">
-                                <input
-                                    type="checkbox"
-                                    checked={newListRanked}
-                                    onChange={event => setNewListRanked(event.target.checked)}
-                                />
-                                Rank the books in this list
-                            </label>
-
-                            {listError && <p className="search-error">{listError}</p>}
-
-                            <button type="submit" disabled={isCreatingList}>
-                                {isCreatingList ? 'Creating...' : 'Create List'}
-                            </button>
-                        </form>
-                    </section>
-                </div>
+                <CreateBookListPopup
+                    title={newListTitle}
+                    description={newListDescription}
+                    isRanked={newListRanked}
+                    isCreating={isCreatingList}
+                    error={listError}
+                    onTitleChange={setNewListTitle}
+                    onDescriptionChange={setNewListDescription}
+                    onRankedChange={setNewListRanked}
+                    onSubmit={handleCreateList}
+                    onClose={() => setIsCreateListModalOpen(false)}
+                />
             )}
 
             {/* Full list popup */}
@@ -699,6 +655,21 @@ function Profile({ user, onLogout }: ProfileProps) {
                     onSelectBook={workId => {
                         void bookInfo.handleSelectWork(workId)
                     }}
+                />
+            )}
+
+            {/* Edit list popup */}
+            {editingListId && (
+                <EditBookListPopup
+                    title={editListTitle}
+                    description={editListDescription}
+                    isRanked={editListRanked}
+                    isSaving={isSavingList}
+                    onTitleChange={setEditListTitle}
+                    onDescriptionChange={setEditListDescription}
+                    onRankedChange={setEditListRanked}
+                    onSubmit={handleSaveListChanges}
+                    onClose={() => setEditingListId(null)}
                 />
             )}
 
