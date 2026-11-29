@@ -24,6 +24,7 @@ import Navigation from '../components/layout/Navigation'
 import BookListPopup from '../components/popup/BookListPopup'
 import CreateBookListPopup from '../components/popup/CreateBookListPopup'
 import EditBookListPopup from '../components/popup/EditBookListPopup'
+import AddBookPopup from '../components/popup/AddBookPopup'
 
 interface ProfileProps {
     user: User
@@ -675,136 +676,36 @@ function Profile({ user, onLogout }: ProfileProps) {
 
             {/* Favourite book search popup */}
             {selectedSlot !== null && (
-                <div
-                    className="favourite-book-modal-overlay"
-                    onClick={() => !isSavingFavourite && setSelectedSlot(null)}
-                >
-                    <section
-                        className="favourite-book-modal"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="favourite-book-modal-title"
-                        onClick={event => event.stopPropagation()}
-                    >
-                        <button
-                            className="favourite-book-modal-close"
-                            type="button"
-                            onClick={() => setSelectedSlot(null)}
-                            aria-label="Close popup"
-                            disabled={isSavingFavourite}
-                        >
-                            ×
-                        </button>
-
-                        <h2 id="favourite-book-modal-title">Choose a Favourite Book</h2>
-
-                        <form className="favourite-book-search" onSubmit={handleSearch}>
-                            <input
-                                type="text"
-                                value={searchQuery}
-                                onChange={event => setSearchQuery(event.target.value)}
-                                placeholder="Search for a book..."
-                                autoFocus
-                                disabled={isSavingFavourite}
-                            />
-                            <button type="submit" disabled={isSearching || isSavingFavourite}>
-                                {isSearching ? 'Searching...' : 'Search'}
-                            </button>
-                        </form>
-
-                        {searchError && <p className="search-error">{searchError}</p>}
-
-                        {searchResults.length > 0 && (
-                            <div className="favourite-book-search-results">
-                                {searchResults.map(book => (
-                                    <button
-                                        className="favourite-book-search-result"
-                                        key={book.work_id}
-                                        type="button"
-                                        disabled={isSavingFavourite}
-                                        onClick={() => selectFavouriteBook(book)}
-                                    >
-                                        {book.cover_image_url ? (
-                                            <img src={book.cover_image_url} alt="" />
-                                        ) : (
-                                            <div className="favourite-book-result-placeholder">▤</div>
-                                        )}
-                                        <span>{book.title}</span>
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-
-                        {isSavingFavourite && <p>Saving favourite book...</p>}
-                    </section>
-                </div>
-            )}
+                <AddBookPopup
+                    title="Choose a Favourite Book"
+                    query={searchQuery}
+                    results={searchResults}
+                    isSearching={isSearching}
+                    isBusy={isSavingFavourite}
+                    error={searchError}
+                    busyMessage="Saving favourite book..."
+                    onQueryChange={setSearchQuery}
+                    onSubmit={handleSearch}
+                    onSelectBook={selectFavouriteBook}
+                    onClose={() => setSelectedSlot(null)}
+                />
+            )}∑
 
             {/* Add book to list popup */}
             {selectedListId !== null && (
-                <div
-                    className="favourite-book-modal-overlay"
-                    onClick={() => !isAddingBook && setSelectedListId(null)}
-                >
-                    <section
-                        className="favourite-book-modal"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="list-book-modal-title"
-                        onClick={event => event.stopPropagation()}
-                    >
-                        <button
-                            className="favourite-book-modal-close"
-                            type="button"
-                            onClick={() => setSelectedListId(null)}
-                            aria-label="Close popup"
-                            disabled={isAddingBook}
-                        >
-                            ×
-                        </button>
-
-                        <h2 id="list-book-modal-title">Add a Book to Your List</h2>
-
-                        <form className="favourite-book-search" onSubmit={handleListSearch}>
-                            <input
-                                type="text"
-                                value={listSearchQuery}
-                                onChange={event => setListSearchQuery(event.target.value)}
-                                placeholder="Search for a book..."
-                                autoFocus
-                                disabled={isAddingBook}
-                            />
-                            <button type="submit" disabled={isSearchingList || isAddingBook}>
-                                {isSearchingList ? 'Searching...' : 'Search'}
-                            </button>
-                        </form>
-
-                        {listSearchError && <p className="search-error">{listSearchError}</p>}
-
-                        {listSearchResults.length > 0 && (
-                            <div className="favourite-book-search-results">
-                                {listSearchResults.map(book => (
-                                    <button
-                                        className="favourite-book-search-result"
-                                        key={book.work_id}
-                                        type="button"
-                                        disabled={isAddingBook}
-                                        onClick={() => handleAddBookToList(book)}
-                                    >
-                                        {book.cover_image_url ? (
-                                            <img src={book.cover_image_url} alt="" />
-                                        ) : (
-                                            <div className="favourite-book-result-placeholder">▤</div>
-                                        )}
-                                        <span>{book.title}</span>
-                                    </button>
-                                ))}
-                            </div>
-                        )}
-
-                        {isAddingBook && <p>Adding book to list...</p>}
-                    </section>
-                </div>
+                <AddBookPopup
+                    title="Add a Book to Your List"
+                    query={listSearchQuery}
+                    results={listSearchResults}
+                    isSearching={isSearchingList}
+                    isBusy={isAddingBook}
+                    error={listSearchError}
+                    busyMessage="Adding book to list..."
+                    onQueryChange={setListSearchQuery}
+                    onSubmit={handleListSearch}
+                    onSelectBook={handleAddBookToList}
+                    onClose={() => setSelectedListId(null)}
+                />
             )}
 
             {/* Shared book, author and series information popup */}
