@@ -19,7 +19,7 @@ import {
     type BookListWithWorks,
 } from '../api/bookLists'
 import { useBookSearch } from '../hooks/useBookSearch'
-import InformationModal from '../components/books/InformationModal'
+import InformationModal from '../components/popup/DetailsPopup'
 import Navigation from '../components/layout/Navigation'
 
 interface ProfileProps {
